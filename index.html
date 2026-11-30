@@ -898,12 +898,15 @@ body{background:var(--bg)}
   function B(t){ return "<strong>" + t + "</strong>"; }
   function elecSentence(){
     var st = S.state;
-    if (st === "VIC") return "In VIC, the connection fee is " + B("$15") + " (including GST). " + B("All connections") + " incur this fee, " + B("whether it’s successful or not") + ".";
-    if (st === "QLD") return "In QLD, power is " + B("free") + " with Energex " + B("unless it fails") + ", and then the fee can range " + B("up to $165.29") + " (including GST). Regardless of meter type, the connection may occur " + B("remotely or on-site") + ", and if the power is disconnected, a " + B("Visual Safety Inspection") + " is required.";
-    var site, max, lead = "In " + st;
-    if (st === "SA") { site = "$66.54"; lead += " with SA Power Networks"; }
-    else { var e = EFEE[st + "|" + S.dist]; if (!e) return ""; site = e.usual; max = e.max; lead += " with " + S.dist; }
-    return lead + ", if it’s a " + B("smart meter") + ", a " + B("remote re-energisation") + " is " + B("free") + ". If we need a " + B("site visit") + ", the standard fee is " + B(site) + " (including GST), but it " + B("could be higher") + (max ? ", " + B("up to " + max) + " (including GST)," : "") + " depending on the work carried out by the distributor.";
+    if (st === "VIC") return "In VIC, connection is " + B("$15") + " including GST, " + B("every time") + ", even if it’s " + B("not successful") + ".";
+    if (st === "QLD") return (isSmart()
+      ? "In QLD with a " + B("smart meter") + ", it should be " + B("free") + ". If it fails, it can be " + B("up to $165.29") + " including GST. It " + B("may need a site visit") + ", so please keep " + B("ongoing clear, safe access") + "."
+      : "In QLD with a " + B("basic or semi-smart meter") + ", it should be " + B("free") + ", but can be " + B("up to $165.29") + " including GST. It " + B("will need a site visit") + ", so please keep " + B("ongoing clear, safe access") + ".")
+      + " Whatever the meter, if the site is " + B("disconnected") + ", we’ll need to book a " + B("visual site inspection") + ".";
+    var site, max, lead;
+    if (st === "SA") { site = "$66.54"; lead = "SA Power Networks"; }
+    else { var e = EFEE[st + "|" + S.dist]; if (!e) return ""; site = e.usual; max = e.max; lead = S.dist; }
+    return "With " + lead + ", a " + B("remote") + " connection on a " + B("smart meter") + " is " + B("free") + ". A " + B("site visit") + " is " + B(site) + " including GST, but " + B("could be higher") + (max ? ", " + B("up to " + max) + "," : "") + " depending on the work.";
   }
   function gasShort(){
     if (S.state === "QLD") return S.gdist === "allgas" ? B("$27.15") + " with Allgas" : B("$13.20") + " with AGN";
@@ -911,13 +914,13 @@ body{background:var(--bg)}
     if (S.state === "SA") return B("$15.07") + " with AGN";
     return B("$22");
   }
-  /* Task 5. Move In Step 2, word for word from the GloBird guide (said to the customer). */
-  var MAINS = "If power is or might be off before the connection date, turn off all " + B("Mains Switches") + " before the connection date.";
+  /* Task 5. Move In Step 2 (GloBird guide), in plain words. */
+  var MAINS = "If the power is or might be off before the connection date, turn off all " + B("mains switches") + " before then.";
   var MOVEIN_SAY = {
     VIC:[MAINS],
-    NSW:[MAINS, "BASIC/MRIM meters: Leave " + B("clear access") + " to the meter for a few business days around the connection date to ensure a successful meter read.", "If it is Ausgrid’s BASIC/MRIM meter and there is no power, customer must be " + B("on-site") + " on the connection date."],
-    SA:[MAINS, "SAPN requires " + B("clear access") + " to the Meter and the Mains Switch regardless of meter type, even if the power is on. If either one has any access issue, please let us know asap and we can ask DB to contact you " + B("30 minutes prior") + " to attending."],
-    QLD:[MAINS, "The reconnection is conducted " + B("on-site") + " regardless of the meter type. Leave " + B("clear access") + " to the meter for a few business days around the connection date to ensure a successful meter read.", "If the power is disconnected, a " + B("Visual Safety Inspection") + " VSI may be required by the distributor before reconnection can occur. At this stage, it is not yet known whether a VSI will be necessary. If the distributor decides a VSI is required, they will notify us in response to our Re-En service order."]
+    NSW:[MAINS, "For a basic or MRIM meter, keep " + B("clear access") + " to the meter for a few business days around the connection date.", "If it’s an Ausgrid basic or MRIM meter with no power, you must be " + B("on-site") + " on the day."],
+    SA:[MAINS, "SAPN needs " + B("clear access") + " to the meter and the mains switch, even if the power is on. If there’s any access issue, tell us asap and we can ask them to call you " + B("30 minutes before") + " they arrive."],
+    QLD:[MAINS]
   };
   var MOVEIN_NOTE = { SA:"Please refer to How to book call prior to re-en.", QLD:"We need to capture the potential VSI requirements before taking the next step." };
   function moveInMustHTML(){
@@ -929,25 +932,25 @@ body{background:var(--bg)}
   function feeScript(){
     var parts = [];
     if (hasE()) parts.push(elecSentence());
-    if (hasG()) parts.push("For gas, there’s " + B("one fee") + ": " + gasShort() + ", " + B("per attempt, per meter") + ", including GST.");
-    parts.push("If your meter is " + B("plugged") + ", a pass-through fee applies. It’s " + B("very rare") + ".");
+    if (hasG()) parts.push("Gas is " + B("one fee") + ": " + gasShort() + " including GST.");
     parts.push("All fees are " + B("per attempt, per meter") + ", and go on your " + B("first bill") + ".");
+    parts.push("A " + B("plugged") + " meter has an extra fee, but that’s " + B("very rare") + ".");
     if (hasG() || S.state !== "VIC") parts.push("Please keep " + B("clear access") + " on the day.");
     parts.push(B("No exit fees") + " and " + B("no direct debit fees") + ".");
     var m = hasE() ? (MOVEIN_SAY[S.state] || []) : [];
-    if (hasG()) m = m.concat(["Leave " + B("clear access") + " to the meter, the meter can be read " + B("1 – 2 business days") + " either side of the special read service order’s scheduled date."]);
+    if (hasG()) m = m.concat(["For gas, the meter can be read " + B("1 to 2 business days") + " either side of the booked date."]);
     return "“" + parts.join(" ") + "”" + (m.length ? "<br><br>“" + m.join(" ") + "”" : "");
   }
-  /* Task 4. Transfer, suggested scripting from the GloBird guide. */
+  /* Task 4. Transfer (GloBird guide), in plain words. */
   function termsScript(){
-    return "“The transfer will take place over the " + B("next 2-3 weeks") + ". Generally electricity quicker than gas. GloBird will arrange for the meter/s to be read, please ensure there is " + B("clear access") + " to the meters. In some cases, the transfer may be completed before your cooling off period has ended, you will still have the right to cancel within your " + B("10 business day cooling off") + " period without any obligations. There is " + B("no interruption to supply") + ". [Customers without batteries] You " + B("don’t need to contact your current retailer") + ". [Customers with batteries] You don’t need to contact your current retailer unless your " + B("battery is bound") + " with them. If it is, please contact them to unbind it.”";
+    return "“The transfer takes " + B("2 to 3 weeks") + ", usually quicker for electricity than gas. We’ll arrange the meter reads, so please keep " + B("clear access") + " to your meters. There’s " + B("no interruption to supply") + ". Even if the transfer finishes early, you can still cancel within your " + B("10 business day cooling-off") + " period, with no obligations. You " + B("don’t need to contact your current retailer") + ". [Battery bound to them:] please ask them to " + B("unbind your battery") + ".”";
   }
-  /* Task 2 Step 3 billing cycles, from the GloBird guide. */
+  /* Task 2 Step 3 billing cycles (GloBird guide), in plain words. */
   function billScript(){
-    var basic = "The X Plan has " + B("monthly billing") + ", typically on a " + B("28-day cycle") + ". Since basic meters are read once every X months by the local distributor, monthly bills will be based on " + B("estimates") + " until an actual meter reading is available. Once we receive the actual reading, any necessary " + B("adjustments") + " will be made, ensuring your bills reflect accurate usage. If previous estimates were too high, you may see a lower bill or a " + B("credit") + " to reflect the difference. However, if previous estimates were too low, it may result in a higher " + B("catch-up bill") + ". If you notice any discrepancies or would like to ensure your invoices are more accurate, you can upload a " + B("photo of your meter reading") + " to MyAccount or the App at any time. Based on your preference, we can use your self-read to improve future estimates or reissue your current invoice.";
-    var smart = "For smart meter, all plans are on a " + B("monthly billing cycle") + ".";
-    if (hasE() && S.meter !== "basic") return "“" + smart + (hasG() ? " " + basic : "") + "”";
-    return "“" + basic + "”";
+    var smartE = hasE() && S.meter !== "basic";
+    var est = (smartE ? "Gas meters are only read every few months, so gas bills are " : "Basic meters are only read every few months, so bills are ") + B("estimated") + " until we get a real read. Then we " + B("adjust") + " it. If we estimated too high, you’ll get a lower bill or a " + B("credit") + ". Too low, and you may get a higher " + B("catch-up bill") + ". You can upload a " + B("photo of your meter") + " reading to MyAccount or the App any time, and we can use it for future estimates or to reissue your bill.";
+    var head = smartE ? "With a smart meter, all plans are billed " + B("monthly") + ", usually every " + B("28 days") + "." : "The X Plan is billed " + B("monthly") + ", usually every " + B("28 days") + ".";
+    return "“" + head + (smartE && !hasG() ? "" : " " + est) + "”";
   }
   var PDF = {
     VIC:"https://globirdenergy.com.au/shared-assets/pdf/GB-Fees-VIC-20260801.pdf",
@@ -972,7 +975,7 @@ body{background:var(--bg)}
     ]},
     { id:"d", n:3, compact:true, title:"ID & safety checks", sub:"ID, life support and concession", items:[
       { id:"idl", t:"Record ID details (licence or Medicare)", tag:"Required",
-        s:"“I’ll just grab a " + B("point of ID") + " from you, either your " + B("licence or Medicare") + ", whichever is easier to read over the phone.”" },
+        s:"“Can I grab one " + B("point of ID")+ ", your " + B("licence or Medicare") + "?”" },
       { id:"life", t:"Ask about life support", tag:"Safety",
         s:"“And I assume there’s " + B("no life support") + " equipment at the home?”",
         hint:"<b>If YES:</b> tick ‘YES’ for Life Support. There must be no exceptions, even if they have a battery or don’t want to register.<br>Same-day re-en and we are not FRMP: reject the customer (script in the scenario).<br>Transfer: GloBird sends the life-support paperwork. We will not proceed with the transfer until we receive it.<br>Don’t guarantee onboarding: ID and credit checks still apply.<br>LS for electricity but signing up gas only: treat as a normal signup, don’t tick LS.",
@@ -988,7 +991,7 @@ body{background:var(--bg)}
       { id:"meters", t:"Confirm meter numbers", tag:"Required",
         s:"x" },
       { id:"comms", t:"Confirm welcome pack & completion", tag:"Required",
-        s:"“We will send you " + B("communications via email or SMS") + " regarding your " + B("application outcome") + ".”",
+        s:"“We’ll " + B("email or SMS") + " you about your " + B("application outcome") + ".”",
         hint:"If the services are ‘pending’: advise a <b>welcome pack</b> will be sent within the next 2-5 business days, provide their account # for reference, and advise they can sign up to MyAccount and setup direct debit either online or via MyAccount." }
     ]}
   ];
@@ -1015,14 +1018,14 @@ body{background:var(--bg)}
     }
     if (it.id === "terms") script = termsScript();
     if (it.id === "bill") script = billScript();
-    if (it.id === "meters") script = "“GloBird Energy will arrange to " + (S.journey === "movein" ? "connect" : "transfer") + " the " + (S.fuel === "elec" ? "electricity" : S.fuel === "gas" ? "gas" : "electricity and gas") + " to " + B("“Supply Address”") + ". GloBird Energy will send you either an " + B("SMS or email with the meter numbers") + ", please make sure they " + B("match perfectly") + " with the meter serial numbers on the meter. Contact us as soon as possible if they do not. You are on a " + B("non-locked contract") + ".”";
+    if (it.id === "meters") script = "“GloBird will " + (S.journey === "movein" ? "connect" : "transfer") + " your " + (S.fuel === "elec" ? "electricity" : S.fuel === "gas" ? "gas" : "electricity and gas") + " at " + B("[Supply Address]") + ". We’ll " + B("SMS or email your meter numbers") + ". Please check they " + B("match the numbers on your meter") + " exactly, and call us asap if they don’t. You’re on a " + B("non-locked contract") + ".”";
     if (it.id === "price") script = S.state === "VIC"
       ? "“These rates will " + B("remain unchanged") + " until " + B("one month after") + " the effective date of the updated network tariffs or prices as approved by the Australian Energy Regulator.”"
       : "“Our energy contract is a " + B("no lock in") + " contract and has " + B("no expiry date") + ". The rates we discussed " + B("can change") + " after " + B("giving you notice") + " as required by the Energy Law.”";
-    if (it.id === "plan") script = "“All " + B("conditional discounts") + " are based off the " + B("usage and supply") + "." + (S.fuel === "both" ? " If you signup " + B("both electricity and gas") + " with us, your bills will be " + B("consolidated") + ". This will also happen if you are an existing customer with other GloBird accounts." : "") + "”";
+    if (it.id === "plan") script = "“All " + B("conditional discounts") + " are based off the " + B("usage and supply") + "." + (S.fuel === "both" ? " With " + B("both electricity and gas") + ", your bills will be " + B("consolidated") + " into one, along with any other GloBird accounts you have." : "") + "”";
     if (script) h += scriptBox("", script);
     if (it.id === "plan") h += '<div class="hint">Read <b>ALL rates including GST before discounts</b>. If we read any rates, we MUST provide ALL rates. Reference Price Scripting: read as it presents in the Sales Portal.</div>';
-    if (it.id === "bill" && hasE() && S.meter === "basic") h += '<div class="hint"><b>Suggested MRIM scripting</b> (manually read interval meter):<br>“The X Plan has monthly billing, typically on a 28-day cycle. You have a manually read interval meter, meaning your bills will be based on estimates provided by the local distributor. These estimates are updated every three months once the distributor provides the actual data. If previous estimates were too high, you may see a lower bill or a credit to reflect the difference. However, if previous estimates were too low, it may result in a higher catch-up bill. Would this arrangement work for you, or would you prefer an actual read-to-actual read billing option, which typically follows a quarterly cycle?” (If customer prefer actual read-to-actual read billing option, offer Ultrasave plan.)</div>';
+    if (it.id === "bill" && hasE() && S.meter === "basic") h += '<div class="hint"><b>MRIM meter</b> (manually read):<br>“The X Plan is billed monthly, usually every 28 days. Your meter is read manually, so bills are estimated by the distributor and updated every three months with real data. If we estimated too high, you’ll get a lower bill or a credit. Too low, and you may get a higher catch-up bill. Does that work, or would you prefer bills from actual reads, usually every quarter?” (If they prefer actual reads, offer Ultrasave.)</div>';
     if (it.special === "fees") h += '<div class="hint"><b>Reminder:</b> if they’re moving out of an existing GloBird property, organise the move-out and update their postal address.</div>';
     if (it.special === "fees") h += moveInMustHTML();
     var lk = it.link ? '<a href="#scenarios" data-go="scenarios"' + (it.sc ? ' data-open="' + it.sc + '"' : '') + '>' + it.link + ' →</a>' : '';
@@ -1104,7 +1107,7 @@ body{background:var(--bg)}
     function row(ic, a, b){ return '<div class="fee"><span>' + icon(ic) + a + '</span><span>' + b + '</span></div>'; }
     if (hasE()) {
       if (st === "VIC") h += row("bolt", "Power (smart meter)", "$15 always, successful or not");
-      else if (st === "QLD") h += row("bolt", "Energex power", "Free unless it fails, then up to $165.29");
+      else if (st === "QLD") h += row("bolt", "Energex power", sm ? "Free. Up to $165.29 if it fails. May be a site visit" : "Free. Up to $165.29. Site visit needed");
       else if (st === "SA") h += row("bolt", "SA Power Networks", "Smart remote free. Site visit $66.54, could be higher");
       else DIST[st].forEach(function(d){
         var e = EFEE[st + "|" + d]; if (!e) return;
