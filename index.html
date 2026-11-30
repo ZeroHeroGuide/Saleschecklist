@@ -897,18 +897,16 @@ body{background:var(--bg)}
   }
   function B(t){ return "<strong>" + t + "</strong>"; }
   function elecSentence(){
-    var st = S.state, sm = isSmart();
-    if (st === "VIC") return "Power connection is " + B("$15") + ".";
-    if (st === "QLD") return sm
-      ? "Power is " + B("free") + " with Energex. If there’s " + B("no power") + " and we " + B("can’t get in") + ", a wasted visit fee of up to " + B("$165.29") + " may apply."
-      : "Power is " + B("free") + " with Energex. It needs a " + B("site visit") + ", so if we " + B("can’t get in") + ", a wasted visit fee of up to " + B("$165.29") + " may apply.";
-    if (st === "SA") return sm
-      ? "Power is " + B("free") + " if we connect " + B("remotely") + ". If we need a site visit, it’s " + B("$66.54") + "."
-      : "Power needs a " + B("site visit") + ", which is " + B("$66.54") + ".";
-    var e = EFEE[st + "|" + S.dist]; if (!e) return "";
-    var v = S.dist + " charges up to " + B(e.max) + ", usually " + B(e.usual) + ".";
-    return sm ? "Power is " + B("free") + " if we connect " + B("remotely") + ". If we need a site visit, " + v
-              : "Power needs a " + B("site visit") + ". " + v;
+    var st = S.state, max, usual, lead = "In " + st;
+    if (st === "VIC") max = "$15";
+    else if (st === "QLD") { max = "$123.56"; usual = "$17.26"; }
+    else if (st === "SA") max = "$66.54";
+    else { var e = EFEE[st + "|" + S.dist]; if (!e) return ""; max = e.max; usual = e.usual; lead += " with " + S.dist; }
+    var t = lead + ", no matter if it’s " + B("remote or on-site") + ", as long as it can be done " + B("successfully") + ", there’s " + B("no fee") + ". If it " + B("fails") + ", then you’ll get charged. ";
+    t += usual
+      ? "There may be a reconnection fee of " + B("up to " + max) + " (including GST), depending on the work carried out by the distributor. The standard charge is typically " + B(usual) + " (including GST)"
+      : "The reconnection fee is " + B(max) + " (including GST)";
+    return t + (st === "VIC" ? "." : ", and if it’s a " + B("smart meter") + ", it should be done for free.");
   }
   function gasShort(){
     if (S.state === "QLD") return S.gdist === "allgas" ? B("$27.15") + " with Allgas" : B("$13.20") + " with AGN";
@@ -919,7 +917,7 @@ body{background:var(--bg)}
   function feeScript(){
     var parts = [];
     if (hasE()) parts.push(elecSentence());
-    if (hasG()) parts.push("Gas is " + gasShort() + " and always needs a " + B("site visit") + ".");
+    if (hasG()) parts.push("For gas, as long as it can be done " + B("successfully") + ", there’s " + B("no fee") + ". If it " + B("fails") + ", there’s one fee: " + gasShort() + " (including GST).");
     parts.push("If your meter is " + B("plugged") + ", a pass-through fee applies. It’s " + B("very rare") + ".");
     parts.push("All fees are " + B("per attempt, per meter") + ", and go on your " + B("first bill") + ".");
     if (hasG() || S.state !== "VIC") parts.push("Please keep " + B("clear access") + " on the day.");
@@ -1081,20 +1079,20 @@ body{background:var(--bg)}
     var any = true, sm = isSmart();
     function row(ic, a, b){ return '<div class="fee"><span>' + icon(ic) + a + '</span><span>' + b + '</span></div>'; }
     if (hasE()) {
-      if (st === "VIC") h += row("bolt", "Power (smart meter)", "$15 always");
-      else if (st === "QLD") h += row("bolt", "Energex power", "Free. Wasted visit up to $165.29");
-      else if (st === "SA") h += row("bolt", "SA Power Networks", sm ? "Free if remote. Site visit $66.54" : "$66.54 site visit");
+      if (st === "VIC") h += row("bolt", "Power (smart meter)", "No fee if successful. If failed, $15");
+      else if (st === "QLD") h += row("bolt", "Energex power", "No fee if successful. If failed, up to $123.56 (usually $17.26). Smart meter free");
+      else if (st === "SA") h += row("bolt", "SA Power Networks", "No fee if successful. If failed, $66.54. Smart meter free");
       else DIST[st].forEach(function(d){
         var e = EFEE[st + "|" + d]; if (!e) return;
-        h += row("bolt", d, (sm ? "Free if remote. Site visit up to " : "Up to ") + e.max + " (usually " + e.usual + ")");
+        h += row("bolt", d, "No fee if successful. If failed, up to " + e.max + " (usually " + e.usual + "). Smart meter free");
       });
       h += '<p class="muted" style="margin:6px 0 0">' + (st === "VIC" ? "VIC is smart remote meters only." : (sm ? "Smart remote meter." : "Basic or semi-smart meter: site visit always needed.")) + '</p>';
     }
     if (hasG()) {
-      if (st === "QLD") h += row("flame", "Gas: Australian Gas Networks", "$13.20") + row("flame", "Gas: Allgas", "$27.15");
-      else if (st === "NSW") h += row("flame", "Gas: Jemena", "$19.38 per meter");
-      else if (st === "SA") h += row("flame", "Gas: Australian Gas Networks", "$15.07");
-      else h += row("flame", "Gas (all distributors)", "$22");
+      if (st === "QLD") h += row("flame", "Gas: Australian Gas Networks", "No fee if successful. If failed, $13.20") + row("flame", "Gas: Allgas", "No fee if successful. If failed, $27.15");
+      else if (st === "NSW") h += row("flame", "Gas: Jemena", "No fee if successful. If failed, $19.38 per meter");
+      else if (st === "SA") h += row("flame", "Gas: Australian Gas Networks", "No fee if successful. If failed, $15.07");
+      else h += row("flame", "Gas (all distributors)", "No fee if successful. If failed, $22");
       h += '<p class="muted" style="margin:6px 0 0">Gas always needs a site visit and clear access.</p>';
     }
     h += '<p class="muted" style="margin:10px 0 0"><b>Rare, at the end:</b> ' + (hasE() ? 'main switch OFF only if there’s no power on site; ' : '') + 'meter plug fee only if the meter is plugged.</p>';
