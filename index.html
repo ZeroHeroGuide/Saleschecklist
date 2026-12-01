@@ -882,7 +882,7 @@ body{background:var(--bg)}
   var EFEE = {
     "NSW|Ausgrid": { max:"$123.56", usual:"$17.26", note:"to reconnect supply" },
     "NSW|Endeavour Energy": { max:"$149.11", usual:"$66.61", note:"to reconnect supply" },
-    "NSW|Essential Energy": { max:"$92.55", usual:"$43.23", note:"for a read-only request" }
+    "NSW|Essential Energy": { max:"", usual:"$92.55", note:"site visit" }
   };
   /* Final read fee (includes a disconnection attempt) for an existing customer moving out. Keyed by "STATE|Distributor". */
   var MOVEOUT = { "NSW|Ausgrid": "$17.26", "NSW|Endeavour Energy": "$66.61", "NSW|Essential Energy": "$43.23" };
@@ -1111,7 +1111,7 @@ body{background:var(--bg)}
       else if (st === "SA") h += row("bolt", "SA Power Networks", "Smart remote free. Site visit $66.54, could be higher");
       else DIST[st].forEach(function(d){
         var e = EFEE[st + "|" + d]; if (!e) return;
-        h += row("bolt", d, "Smart remote free. Site visit " + e.usual + ", could be up to " + e.max);
+        h += row("bolt", d, "Smart remote free. Site visit " + e.usual + ", could be " + (e.max ? "up to " + e.max : "higher"));
       });
       h += '<p class="muted" style="margin:6px 0 0">' + (st === "VIC" ? "VIC is smart remote meters only." : (sm ? "Smart remote meter." : "Basic or semi-smart meter: site visit always needed.")) + '</p>';
     }
