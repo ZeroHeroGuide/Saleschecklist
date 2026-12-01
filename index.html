@@ -97,8 +97,8 @@ textarea{width:100%;min-height:150px;border:2px solid var(--line);border-radius:
 </div>
 <script>
 {
-const KEY="gb-teleprompter-v2";
-let S={journey:"movein",fuel:"both",state:"VIC",dist:"Standard",meter:"smart",gdist:"agn",done:{},stage:0,notes:"",t0:Date.now()};
+const KEY="gb-teleprompter-v3";
+let S={picked:{},journey:"movein",fuel:"both",state:"VIC",dist:"Standard",meter:"smart",gdist:"agn",done:{},stage:0,notes:"",t0:Date.now()};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const B=t=>"<strong>"+t+"</strong>";
@@ -160,7 +160,7 @@ const STAGES=[
    cue:()=>"<b>Read from the screen:</b><ul><li>Confirm the <b>plan rates</b></li><li>Read the <b>price change</b> script for power and gas</li><li>Read the <b>reference price</b> script for electricity</li><li>Repeat the <b>discounts</b>, then say:</li></ul>",
    say:()=>["“"+B("Conditional discounts")+" come off your "+B("supply and usage")+" charges.”"]},
   {id:"terms",t:"Contract, billing & access",tag:"Required",
-   say:()=>["“There’s "+B("no lock-in contract")+". We bill "+B("every 28 days")+(hasG()?", and gas bills may be "+B("estimated"):"")+". Your "+B("welcome pack")+" arrives within "+B("5 days")+". Please keep "+B("clear access")+" to your meter"+(S.fuel==="both"?"s":"")+" at all times.”"]},
+   say:()=>["“There’s "+B("no lock-in contract")+". We bill "+B("every 28 days")+"."+estLine()+" Your "+B("welcome pack")+" arrives within "+B("5 days")+". Please keep "+B("clear access")+" to your meter"+(S.fuel==="both"?"s":"")+" at all times.”"]},
   {id:"fees",only:"movein",t:"Move-in connection fees",tag:"Important",cue:feeCue,say:feeLines},
   {id:"switch",only:"transfer",t:"Switch timing",tag:"Important",
    say:()=>{const e="Power switches over within "+B("2 business days")+" of sign-up.",g="Gas can take "+B("up to 3 weeks")+", as we need a "+B("meter read")+".";return ["“"+(S.fuel==="elec"?e:S.fuel==="gas"?g:e+" "+g)+"”"]}}]},
@@ -172,23 +172,29 @@ const STAGES=[
   {id:"meters",t:"Meter numbers & go-live",tag:"Required",
    say:()=>["“We’ll "+B("email or SMS")+" your "+B("meter numbers")+". Please check they "+B("match your meters exactly")+". We’ll "+B("email you")+" once your account is "+B("live")+".”"]}]}
 ];
+function estLine(){const e=hasE()&&!isSmart(),g=hasG();if(!e&&!g)return "";
+  return " Your "+(e&&g?"power and gas bills":e?"power bills":"gas bills")+" may be "+B("estimated")+", then "+B("adjusted")+" after a meter read "+B(S.state==="VIC"?"every 2 months":"every 3 months")+".";}
 const vis=it=>!it.only||it.only===S.journey;
 const items=i=>STAGES[i].items.filter(vis);
 const allItems=()=>STAGES.flatMap((s,i)=>items(i));
 const TICK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const I=d=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
 const IC={home:I("M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"),swap:I("M4 8h15l-4-4M20 16H5l4 4"),bolt:I("M13 2L4 14h7l-1 8 9-12h-7z"),flame:I("M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-3 2-4 3-7 1 2 2 3 3 3-1-2-1-5 0-7z"),gauge:I("M4 18a8 8 0 1116 0M12 18l4-5")};
-const seg=(k,opts)=>'<div class="seg">'+opts.map(o=>'<button data-k="'+k+'" data-v="'+o[0]+'" aria-pressed="'+(S[k]===o[0])+'">'+(o[2]||"")+o[1]+'</button>').join("")+'</div>';
+const seg=(k,opts)=>'<div class="seg">'+opts.map(o=>'<button data-k="'+k+'" data-v="'+o[0]+'" aria-pressed="'+(!!S.picked[k]&&S[k]===o[0])+'">'+(o[2]||"")+o[1]+'</button>').join("")+'</div>';
+function needed(){const n=["journey","fuel","state"];if(S.picked.journey){if(hasE()&&S.state!=="VIC")n.push("meter");if(S.journey==="movein"){if(hasE()&&S.state!=="VIC")n.push("dist");if(hasG()&&S.state==="QLD")n.push("gdist")}}return n}
+const picksDone=()=>needed().every(k=>S.picked[k]);
 function picker(){
   let h='<div class="pick" data-nopick><div class="pk"><span>Customer journey</span>'+seg("journey",[["movein","Move-in",IC.home],["transfer","Transfer",IC.swap]])+'</div>'
    +'<div class="pk"><span>Fuel</span>'+seg("fuel",[["elec","Electricity",IC.bolt],["gas","Gas",IC.flame],["both","Both",IC.bolt+IC.flame]])+'</div>'
    +'<div class="pk"><span>Supply state</span>'+seg("state",["VIC","NSW","QLD","SA"].map(x=>[x,x]))+'</div>';
+  if(S.journey==="movein"&&hasE()&&S.state!=="VIC")h+='<div class="pk"><span>Electricity distributor</span>'+seg("dist",DIST[S.state].map(x=>[x,x]))+'</div>';
+  if(hasE()&&S.state!=="VIC")h+='<div class="pk"><span>Electricity meter</span>'+seg("meter",[["smart","Smart remote",IC.bolt],["basic","Basic or semi-smart",IC.gauge]])+'</div>';
   if(S.journey==="movein"){
-    if(hasE()&&S.state!=="VIC")h+='<div class="pk"><span>Electricity distributor</span>'+seg("dist",DIST[S.state].map(x=>[x,x]))+'</div><div class="pk"><span>Electricity meter</span>'+seg("meter",[["smart","Smart remote",IC.bolt],["basic","Basic or semi-smart",IC.gauge]])+'</div>';
     if(hasG()&&S.state==="QLD")h+='<div class="pk"><span>Gas distributor</span>'+seg("gdist",[["agn","Australian Gas Networks"],["allgas","Allgas"]])+'</div>';
   }
+  if(!picksDone())return h+'<p class="info"><span>i</span><em>Pick each option. The next page opens once they’re all set.</em></p></div>';
   const fl=S.fuel==="elec"?"electricity":S.fuel==="gas"?"gas":"electricity and gas";
-  h+='<p class="info"><span>i</span><em>Showing guidance for a <b>'+(S.journey==="movein"?"move-in":"transfer")+'</b> for <b>'+fl+'</b> in <b>'+S.state+'</b>. '+(S.journey==="movein"?"Connection fees":"Switch timing")+' show on the next page.</em></p>';
+  h+='<p class="info"><span>i</span><em>Showing guidance for a <b>'+(S.journey==="movein"?"move-in":"transfer")+'</b> for <b>'+fl+'</b> in <b>'+S.state+'</b>. '+(S.journey==="movein"?"Connection fees show":"Switch timing shows")+' on the next page.</em></p>';
   return h+'</div>';
 }
 function rowHTML(it){
@@ -220,10 +226,13 @@ function render(){
 function go(k){S.stage=Math.max(0,Math.min(STAGES.length,k));save();render();window.scrollTo(0,0)}
 let adv;
 function tick(id){S.done[id]=!S.done[id];save();render();clearTimeout(adv);
-  const i=S.stage;if(S.done[id]&&i<STAGES.length-1&&items(i).every(x=>S.done[x.id])){adv=setTimeout(()=>{if(S.stage===i)go(i+1)},500);return}const r=document.querySelector('[data-id="'+id+'"]');if(r)r.focus({preventScroll:true})}
-function newCall(){S.done={};S.stage=0;S.notes="";S.t0=Date.now();document.getElementById("notes").value="";save();render()}
+  const i=S.stage;if(S.done[id]&&i<STAGES.length-1&&items(i).every(x=>S.done[x.id])&&(id!=="addr"||picksDone())){adv=setTimeout(()=>{if(S.stage===i)go(i+1)},500);return}const r=document.querySelector('[data-id="'+id+'"]');if(r)r.focus({preventScroll:true})}
+function newCall(){S.done={};S.picked={};S.stage=0;S.notes="";S.t0=Date.now();document.getElementById("notes").value="";save();render()}
 document.getElementById("main").addEventListener("click",e=>{
-  const b=e.target.closest("[data-k]");if(b){S[b.dataset.k]=b.dataset.v;if(b.dataset.k==="state")S.dist=DIST[S.state][0];save();render();return}
+  const b=e.target.closest("[data-k]");if(b){const k=b.dataset.k;S[k]=b.dataset.v;S.picked[k]=1;if(k==="state"){S.dist=DIST[S.state][0];delete S.picked.dist}
+    clearTimeout(adv);const i=S.stage;
+    if(picksDone()){S.done.addr=true;adv=setTimeout(()=>{if(S.stage===i)go(i+1)},700)}else delete S.done.addr;
+    save();render();return}
   if(e.target.closest("[data-nopick]"))return;
   const r=e.target.closest("[data-id]");if(r)tick(r.dataset.id);
 });
