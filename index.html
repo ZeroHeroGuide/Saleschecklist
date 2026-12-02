@@ -66,6 +66,11 @@ main{padding:26px clamp(16px,3vw,40px) 120px;display:flex;flex-direction:column;
 .seg button{display:inline-flex;align-items:center;gap:8px}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .info{margin:2px 0 0;display:flex;gap:10px;align-items:center;color:var(--muted);font-size:15px}.info b{color:var(--ink)}.info em{font-style:normal}
 .info span{flex:none;width:24px;height:24px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+.dots{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dots button{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:var(--panel);font-weight:800;font-size:14px}
+.dots button.dn{background:var(--tint2);border-color:transparent}.dots button.on{background:var(--grad);color:#fff;border-color:transparent}.dots span{margin-left:6px;font-weight:700;color:var(--muted);font-size:14px}
+.one{display:flex;flex-direction:column;gap:14px;animation:in .3s ease}@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.one .say p{font-size:clamp(22px,2.3vw,30px)}
+.inav{display:flex;gap:10px}.inav .next{flex:0 1 auto;padding:12px 22px}
 .side{border-left:2px solid var(--line);padding:22px 18px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;align-self:start;height:calc(100vh - 70px)}
 .pct{font:700 48px/1 "Space Grotesk",monospace;color:var(--pink)}
 .bar{height:10px;border-radius:99px;background:var(--tint);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--grad);transition:width .4s}
@@ -87,7 +92,7 @@ textarea{width:100%;min-height:150px;border:2px solid var(--line);border-radius:
 </header>
 <div class="wrap">
   <nav class="rail" aria-label="Stages"><h2>STAGES</h2><div id="rail" style="display:contents"></div>
-    <div class="tip"><kbd>Space</kbd> ticks the next line. <kbd>←</kbd> <kbd>→</kbd> move between stages.</div></nav>
+    <div class="tip"><kbd>Space</kbd> ticks the next line. <kbd>←</kbd> <kbd>→</kbd> step back or forward.</div></nav>
   <main id="main" aria-live="polite"></main>
   <aside class="side">
     <div><h2>CALL PROGRESS</h2><div class="pct" id="pct">0%</div><div class="bar"><i id="bar" style="width:0"></i></div></div>
@@ -97,7 +102,7 @@ textarea{width:100%;min-height:150px;border:2px solid var(--line);border-radius:
 </div>
 <script>
 {
-const KEY="gb-teleprompter-v3";
+const KEY="gb-teleprompter-v4";
 let S={picked:{},journey:"movein",fuel:"both",state:"VIC",dist:"Standard",meter:"smart",gdist:"agn",done:{},stage:0,notes:"",t0:Date.now()};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -192,12 +197,13 @@ function picker(){
   if(S.journey==="movein"){
     if(hasG()&&S.state==="QLD")h+='<div class="pk"><span>Gas distributor</span>'+seg("gdist",[["agn","Australian Gas Networks"],["allgas","Allgas"]])+'</div>';
   }
-  if(!picksDone())return h+'<p class="info"><span>i</span><em>Pick each option. The next page opens once they’re all set.</em></p></div>';
+  if(!picksDone())return h+'<p class="info"><span>i</span><em>Pick each option, then press Next.</em></p></div>';
   const fl=S.fuel==="elec"?"electricity":S.fuel==="gas"?"gas":"electricity and gas";
   h+='<p class="info"><span>i</span><em>Showing guidance for a <b>'+(S.journey==="movein"?"move-in":"transfer")+'</b> for <b>'+fl+'</b> in <b>'+S.state+'</b>. '+(S.journey==="movein"?"Connection fees show":"Switch timing shows")+' on the next page.</em></p>';
   return h+'</div>';
 }
 function rowHTML(it){
+  if(it.picker)return picker();
   const d=!!S.done[it.id];
   let h='<div class="row'+(d?' done':'')+'" role="checkbox" aria-checked="'+d+'" tabindex="0" data-id="'+it.id+'"><span class="box">'+TICK+'</span><div class="body"><div class="t">'+it.t+'<span class="tag '+it.tag+'">'+it.tag+'</span></div>';
   if(it.cue)h+='<div class="cue">'+it.cue()+'</div>';
@@ -218,34 +224,48 @@ function render(){
     const miss=all.filter(x=>!S.done[x.id]);
     m.innerHTML='<div class="fin"><h3>'+(miss.length?'Almost done':'Call complete')+'</h3><p style="margin:0">'+(miss.length?'Not ticked yet:':'Every line covered. Nice work.')+'</p>'+(miss.length?'<div class="miss">'+miss.map(x=>'• '+x.t).join('<br>')+'</div>':'')+'</div>';
   } else {
-    m.innerHTML='<div class="hd"><small>STAGE 0'+(i+1)+' / 0'+n+'</small><h2>'+STAGES[i].title+'</h2></div>'+items(i).map(rowHTML).join("");
+    const L=items(i),review=i===n-1&&L.every(x=>S.done[x.id]);S.pos=Math.max(0,Math.min(L.length-1,S.pos||0));
+    const dots=L.length>1&&!review?'<div class="dots">'+L.map((x,k)=>'<button data-p="'+k+'" class="'+(k===S.pos?'on ':'')+(S.done[x.id]?'dn':'')+'" aria-label="'+x.t+'">'+(k+1)+'</button>').join("")+'<span>'+(S.pos+1)+' of '+L.length+'</span></div>':'';
+    m.innerHTML='<div class="hd"><small>STAGE 0'+(i+1)+' / 0'+n+'</small><h2>'+STAGES[i].title+'</h2></div>'+dots
+      +(review?'<p class="cue"><b>All checked.</b> Review below, then press Finish call.</p>'+L.map(rowHTML).join(""):'<div class="one">'+rowHTML(L[S.pos])+'</div>')
+      +'<div class="inav"><button class="back" data-nav="-1">← Back</button><button class="next" data-nav="1">'+nextLabel()+'</button></div>';
   }
-  document.getElementById("back").disabled=i===0;
-  document.getElementById("next").textContent=i<n-1?"Next: "+STAGES[i+1].title+" →":i===n-1?"Finish call →":"Start a new call";
+  document.getElementById("back").disabled=i===0&&!S.pos;
+  document.getElementById("next").textContent=nextLabel();
 }
-function go(k){S.stage=Math.max(0,Math.min(STAGES.length,k));save();render();window.scrollTo(0,0)}
+function nextLabel(){const n=STAGES.length,i=S.stage;if(i>=n)return "Start a new call";const L=items(i);if((S.pos||0)<L.length-1&&!(i===n-1&&L.every(x=>S.done[x.id])))return "Next →";return i<n-1?"Next: "+STAGES[i+1].title+" →":"Finish call →"}
+function go(k,last){S.stage=Math.max(0,Math.min(STAGES.length,k));S.pos=last&&S.stage<STAGES.length?items(S.stage).length-1:0;save();render();window.scrollTo(0,0)}
+function step(d){const n=STAGES.length,i=S.stage;if(i>=n){d>0?newCall():go(n-1,1);return}const L=items(i),rv=i===n-1&&L.every(x=>S.done[x.id]);
+  if(d>0){if(!rv&&S.pos<L.length-1){S.pos++;save();render()}else go(i+1)}else{if(!rv&&S.pos>0){S.pos--;save();render()}else go(i-1,1)}window.scrollTo(0,0)}
 let adv;
 function tick(id){S.done[id]=!S.done[id];save();render();clearTimeout(adv);
-  const i=S.stage;if(S.done[id]&&i<STAGES.length-1&&items(i).every(x=>S.done[x.id])&&(id!=="addr"||picksDone())){adv=setTimeout(()=>{if(S.stage===i)go(i+1)},500);return}const r=document.querySelector('[data-id="'+id+'"]');if(r)r.focus({preventScroll:true})}
-function newCall(){S.done={};S.picked={};S.stage=0;S.notes="";S.t0=Date.now();document.getElementById("notes").value="";save();render()}
+  const i=S.stage,L=items(i),p=S.pos;
+  if(S.done[id]&&(id!=="addr"||picksDone())){
+    const nx=L.findIndex((x,k)=>k>p&&!S.done[x.id]),any=L.findIndex(x=>!S.done[x.id]);
+    adv=setTimeout(()=>{if(S.stage!==i||S.pos!==p)return;
+      if(nx>=0||any>=0){S.pos=nx>=0?nx:any;save();render();window.scrollTo(0,0)}
+      else if(i<STAGES.length-1)go(i+1);else{render()}},450);return}const r=document.querySelector('[data-id="'+id+'"]');if(r)r.focus({preventScroll:true})}
+function newCall(){S.done={};S.pos=0;S.picked={};S.stage=0;S.notes="";S.t0=Date.now();document.getElementById("notes").value="";save();render()}
 document.getElementById("main").addEventListener("click",e=>{
   const b=e.target.closest("[data-k]");if(b){const k=b.dataset.k;S[k]=b.dataset.v;S.picked[k]=1;if(k==="state"){S.dist=DIST[S.state][0];delete S.picked.dist}
     clearTimeout(adv);const i=S.stage;
-    if(picksDone()){S.done.addr=true;adv=setTimeout(()=>{if(S.stage===i)go(i+1)},700)}else delete S.done.addr;
+    if(picksDone())S.done.addr=true;else delete S.done.addr;
     save();render();return}
+  const d=e.target.closest("[data-p]");if(d){S.pos=+d.dataset.p;save();render();return}
+  const nv=e.target.closest("[data-nav]");if(nv){step(+nv.dataset.nav);return}
   if(e.target.closest("[data-nopick]"))return;
   const r=e.target.closest("[data-id]");if(r)tick(r.dataset.id);
 });
 document.getElementById("main").addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("[data-id]");if(r&&(e.key===" "||e.key==="Enter")){e.preventDefault();tick(r.dataset.id)}});
 document.getElementById("rail").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b)go(+b.dataset.s)});
-document.getElementById("next").onclick=()=>S.stage>=STAGES.length?newCall():go(S.stage+1);
-document.getElementById("back").onclick=()=>go(S.stage-1);
+document.getElementById("next").onclick=()=>step(1);
+document.getElementById("back").onclick=()=>step(-1);
 document.getElementById("newcall").onclick=newCall;
 const nt=document.getElementById("notes");nt.value=S.notes||"";nt.oninput=()=>{S.notes=nt.value;save()};
 document.addEventListener("keydown",e=>{
   const tg=e.target.tagName;if(tg==="TEXTAREA"||tg==="INPUT"||e.altKey||e.ctrlKey||e.metaKey)return;
-  if(e.key==="ArrowRight")go(S.stage+1);else if(e.key==="ArrowLeft")go(S.stage-1);
-  else if(e.key===" "&&!(e.target.closest&&e.target.closest("[data-id],button"))&&S.stage<STAGES.length){const nx=items(S.stage).find(x=>!S.done[x.id]);if(nx){e.preventDefault();tick(nx.id)}}
+  if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1);
+  else if(e.key===" "&&!(e.target.closest&&e.target.closest("[data-id],button"))&&S.stage<STAGES.length){const L=items(S.stage),nx=L[S.pos||0]&&!S.done[L[S.pos||0].id]?L[S.pos||0]:L.find(x=>!S.done[x.id]);if(nx){e.preventDefault();tick(nx.id)}}
 });
 const tm=document.getElementById("tm");
 setInterval(()=>{const s=Math.floor((Date.now()-(S.t0||Date.now()))/1000);tm.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")},1000);
